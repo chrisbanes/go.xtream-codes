@@ -90,10 +90,11 @@ func TestFlexIntsTrimSpaces(t *testing.T) {
 
 func TestBase64ValueForms(t *testing.T) {
 	tests := []struct{ in, want string }{
-		{`"TmV3cw=="`, "News"}, // padded standard
-		{`"TmV3cw"`, "News"},   // unpadded
-		{`"Pz8+Pw=="`, "??>?"}, // standard alphabet
-		{`"Pz8-Pw"`, "??>?"},   // URL-safe alphabet, unpadded
+		{`"TmV3cw=="`, "News"},     // padded standard
+		{`"TmV3cw"`, "News"},       // unpadded
+		{`"Pz8+Pw=="`, "??>?"},     // standard alphabet
+		{`"Pz8-Pw"`, "??>?"},       // URL-safe alphabet, unpadded
+		{`"TmV3cw==\r\n"`, "News"}, // padded, line break after padding
 		{`""`, ""},
 	}
 	for _, tc := range tests {
