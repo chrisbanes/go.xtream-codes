@@ -25,10 +25,10 @@ func fakeServer(t *testing.T, responses map[string]string) (*httptest.Server, fu
 		last = r
 		mu.Unlock()
 		if action := r.URL.Query().Get("action"); action != "" {
-			w.Write([]byte(responses[action]))
+			_, _ = w.Write([]byte(responses[action]))
 			return
 		}
-		w.Write([]byte(testAuth))
+		_, _ = w.Write([]byte(testAuth))
 	}))
 	t.Cleanup(srv.Close)
 	return srv, func() *http.Request { mu.Lock(); defer mu.Unlock(); return last }
@@ -95,7 +95,12 @@ func TestGetStreamURL(t *testing.T) {
 	var wg sync.WaitGroup
 	for _, f := range []func(string) ([]Stream, error){xc.GetLiveStreams, xc.GetVideoOnDemandStreams} {
 		wg.Add(1)
-		go func() { defer wg.Done(); f("") }()
+		go func() {
+			defer wg.Done()
+			if _, err := f(""); err != nil {
+				t.Error(err)
+			}
+		}()
 	}
 	wg.Wait()
 
@@ -129,7 +134,7 @@ func TestErrorStatusIsReturned(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		w.Write([]byte(testAuth))
+		_, _ = w.Write([]byte(testAuth))
 	}))
 	defer srv.Close()
 	xc, err := NewClient("u", "p", srv.URL)
