@@ -26,7 +26,7 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 
 func (t *Timestamp) UnmarshalJSON(b []byte) error {
 	t.quoted = strings.Contains(string(b), `"`)
-	withoutQuotes := strings.Replace(string(b), `"`, "", -1)
+	withoutQuotes := strings.ReplaceAll(string(b), `"`, "")
 	if len(withoutQuotes) == 0 {
 		return nil
 	}
@@ -57,7 +57,7 @@ func (bit ConvertibleBoolean) MarshalJSON() ([]byte, error) {
 
 func (bit *ConvertibleBoolean) UnmarshalJSON(data []byte) error {
 	bit.quoted = strings.Contains(string(data), `"`)
-	asString := strings.Replace(string(data), `"`, "", -1)
+	asString := strings.ReplaceAll(string(data), `"`, "")
 	if asString == "1" || asString == "true" {
 		bit.bool = true
 	} else if asString == "0" || asString == "false" || asString == "" || asString == "null" {

@@ -80,6 +80,12 @@ func TestNewClientWithContextCancelsAuth(t *testing.T) {
 	if strings.Contains(err.Error(), "secret") {
 		t.Fatalf("error leaks password: %v", err)
 	}
+
+	// A request URL that fails to parse must not leak the password either.
+	xc := &XtreamClient{Password: "secret", BaseURL: "http://host:port", Context: context.Background()}
+	if _, err := xc.sendRequest("x", nil); err == nil || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("expected an error without the password, got %v", err)
+	}
 }
 
 func TestGetStreamURL(t *testing.T) {

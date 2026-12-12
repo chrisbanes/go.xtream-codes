@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -18,9 +19,10 @@ import (
 var defaultUserAgent = "curl/8.7.1"
 
 // No overall Timeout: XMLTV and large stream lists can take minutes to download.
-// ResponseHeaderTimeout catches unresponsive servers; callers bound the total via the context.
+// Dial and ResponseHeaderTimeout catch unreachable or silent servers; callers bound the total via the context.
 var defaultHTTPClient = &http.Client{
 	Transport: &http.Transport{
+		DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		ForceAttemptHTTP2:     false,
 		MaxIdleConns:          10,
 		IdleConnTimeout:       90 * time.Second,
@@ -294,18 +296,13 @@ func (c *XtreamClient) sendRequest(action string, parameters url.Values) ([]byte
 
 	request, err := http.NewRequestWithContext(c.Context, http.MethodGet, fmt.Sprintf("%s/%s?%s", c.BaseURL, file, query.Encode()), nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot build request: %w", stripURL(err))
 	}
 	request.Header.Set("User-Agent", c.UserAgent)
 
 	response, err := c.HTTP.Do(request)
 	if err != nil {
-		// *url.Error embeds the full request URL, which contains the password.
-		var urlErr *url.Error
-		if errors.As(err, &urlErr) {
-			err = urlErr.Err
-		}
-		return nil, fmt.Errorf("cannot reach server: %w", err)
+		return nil, fmt.Errorf("cannot reach server: %w", stripURL(err))
 	}
 	defer response.Body.Close()
 
@@ -318,4 +315,13 @@ func (c *XtreamClient) sendRequest(action string, parameters url.Values) ([]byte
 		return nil, fmt.Errorf("cannot read response: %w", err)
 	}
 	return body, nil
+}
+
+// stripURL drops the request URL, which contains the password, from a *url.Error.
+func stripURL(err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		return urlErr.Err
+	}
+	return err
 }

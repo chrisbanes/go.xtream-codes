@@ -49,7 +49,7 @@ func TestMain(m *testing.M) {
 		w.Header().Set("Content-Type", "application/json")
 
 		qs := r.URL.Query()
-		provider := strings.ToLower(strings.Replace(qs.Get("username"), "_USERNAME", "", -1))
+		provider := strings.ToLower(strings.ReplaceAll(qs.Get("username"), "_USERNAME", ""))
 		action := fmt.Sprintf("%s.json", qs.Get("action"))
 
 		if action == ".json" {
