@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -59,7 +60,9 @@ func TestMain(m *testing.M) {
 
 		// fmt.Printf("httptest: Serving request for provider %s action %s\n", provider, action)
 
-		w.Write(expectedContents[action][provider])
+		if _, err := w.Write(expectedContents[action][provider]); err != nil {
+			log.Printf("write %s fixture for %s: %v", action, provider, err)
+		}
 	}))
 	defer serv.Close()
 
