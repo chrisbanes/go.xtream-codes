@@ -12,10 +12,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/onsi/gomega"
 )
 
 var expectedContents = make(map[string]map[string][]byte)
@@ -47,11 +46,10 @@ func TestMain(m *testing.M) {
 	}
 
 	serv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
 		w.Header().Set("Content-Type", "application/json")
 
 		qs := r.URL.Query()
-		provider := strings.ToLower(strings.Replace(qs.Get("username"), "_USERNAME", "", -1))
+		provider := strings.ToLower(strings.ReplaceAll(qs.Get("username"), "_USERNAME", ""))
 		action := fmt.Sprintf("%s.json", qs.Get("action"))
 
 		if action == ".json" {
@@ -88,9 +86,7 @@ func TestNewClient(t *testing.T) {
 				return
 			}
 
-			g := gomega.NewGomegaWithT(t)
-
-			g.Expect(string(expectedContent)).To(gomega.MatchJSON(string(marshalled)))
+			assertJSONEqual(t, expectedContent, marshalled)
 		})
 	}
 }
@@ -119,9 +115,7 @@ func TestGetCategories(t *testing.T) {
 						return
 					}
 
-					g := gomega.NewGomegaWithT(t)
-
-					g.Expect(string(expectedContent)).To(gomega.MatchJSON(string(marshalled)))
+					assertJSONEqual(t, expectedContent, marshalled)
 
 					t.Logf("Got %s categories from %s successfully!", xType, providerName)
 				})
@@ -161,9 +155,7 @@ func TestGetStreams(t *testing.T) {
 
 					t.Logf("Calling assert.JSONEq for %s streams from %s", xType, providerName)
 
-					g := gomega.NewGomegaWithT(t)
-
-					g.Expect(string(expectedContent)).To(gomega.MatchJSON(string(marshalled)))
+					assertJSONEqual(t, expectedContent, marshalled)
 
 					t.Logf("Got %s streams from %s successfully!", xType, providerName)
 				})
@@ -196,9 +188,7 @@ func TestGetSeries(t *testing.T) {
 
 			t.Logf("Calling assert.JSONEq for series from %s", providerName)
 
-			g := gomega.NewGomegaWithT(t)
-
-			g.Expect(string(expectedContent)).To(gomega.MatchJSON(string(marshalled)))
+			assertJSONEqual(t, expectedContent, marshalled)
 
 			t.Logf("Got series from %s successfully!", providerName)
 		})
@@ -209,11 +199,24 @@ func getClient(t *testing.T, providerName string) *XtreamClient {
 	t.Helper()
 	xc, xcErr := NewClient(fmt.Sprintf("%s_USERNAME", strings.ToUpper(providerName)), fmt.Sprintf("%s_PASSWORD", strings.ToUpper(providerName)), tsURL)
 	if xcErr != nil {
-		t.Errorf("NewClient() returned an error: %s", xcErr)
-		t.Fail()
-		return nil
+		t.Fatalf("NewClient() returned an error: %s", xcErr)
 	}
 	return xc
+}
+
+// assertJSONEqual compares two JSON documents ignoring key order and whitespace.
+func assertJSONEqual(t *testing.T, want, got []byte) {
+	t.Helper()
+	var w, g any
+	if err := json.Unmarshal(want, &w); err != nil {
+		t.Fatalf("expected JSON is invalid: %s", err)
+	}
+	if err := json.Unmarshal(got, &g); err != nil {
+		t.Fatalf("actual JSON is invalid: %s", err)
+	}
+	if !reflect.DeepEqual(w, g) {
+		t.Errorf("JSON mismatch\nwant: %.2000s\ngot:  %.2000s", want, got)
+	}
 }
 
 func TestStatusCodeError(t *testing.T) {

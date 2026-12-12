@@ -117,7 +117,7 @@ type Series struct {
 type VideoOnDemandInfo struct {
 	Info struct {
 		Audio          FFMPEGStreamInfo `json:"audio"`
-		BackdropPath   []string         `json:"backdrop_path"`
+		BackdropPath   *JSONStringSlice `json:"backdrop_path"`
 		Bitrate        FlexInt          `json:"bitrate"`
 		Cast           string           `json:"cast"`
 		Director       string           `json:"director"`
@@ -150,7 +150,7 @@ type epgContainer struct {
 // EPGInfo describes electronic programming guide information of a stream.
 type EPGInfo struct {
 	ChannelID      string             `json:"channel_id"`
-	Description    Base64Value        `json:"description"`
+	Description    []byte             `json:"description"` // standard base64 on the wire
 	End            string             `json:"end"`
 	EPGID          FlexInt            `json:"epg_id"`
 	HasArchive     ConvertibleBoolean `json:"has_archive"`
@@ -160,5 +160,5 @@ type EPGInfo struct {
 	Start          string             `json:"start"`
 	StartTimestamp FlexInt            `json:"start_timestamp"`
 	StopTimestamp  FlexInt            `json:"stop_timestamp"`
-	Title          Base64Value        `json:"title"`
+	Title          []byte             `json:"title"`
 }
