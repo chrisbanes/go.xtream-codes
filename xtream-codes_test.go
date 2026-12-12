@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -29,7 +28,7 @@ func walkFunc(path string, f os.FileInfo, err error) error {
 	if f.IsDir() || f.Name() == "testData" {
 		return nil
 	}
-	bytes, err := ioutil.ReadFile(path) // path is the path to the file.
+	bytes, err := os.ReadFile(path) // path is the path to the file.
 	if err != nil {
 		return err
 	}
