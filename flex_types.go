@@ -15,6 +15,9 @@ type Timestamp struct {
 }
 
 func (t Timestamp) MarshalJSON() ([]byte, error) {
+	if t.quoted && t.Time.IsZero() {
+		return []byte(`""`), nil // read from ""
+	}
 	if t.quoted {
 		return []byte(`"` + strconv.FormatInt(t.Time.Unix(), 10) + `"`), nil
 	}
@@ -57,7 +60,7 @@ func (bit *ConvertibleBoolean) UnmarshalJSON(data []byte) error {
 	asString := strings.Replace(string(data), `"`, "", -1)
 	if asString == "1" || asString == "true" {
 		bit.bool = true
-	} else if asString == "0" || asString == "false" {
+	} else if asString == "0" || asString == "false" || asString == "" || asString == "null" {
 		bit.bool = false
 	} else {
 		return fmt.Errorf("Boolean unmarshal error: invalid input %s", asString)
@@ -96,17 +99,7 @@ func (fn FlexNum) MarshalJSON() ([]byte, error) {
 }
 
 func (fn *FlexNum) UnmarshalJSON(data []byte) error {
-	asStr := strings.Trim(string(data), `"`)
-	if asStr == "" || asStr == "null" {
-		*fn = 0
-		return nil
-	}
-	v, err := strconv.ParseInt(asStr, 10, 64)
-	if err != nil {
-		return err
-	}
-	*fn = FlexNum(v)
-	return nil
+	return (*FlexInt)(fn).UnmarshalJSON(data)
 }
 
 // FlexFloat unmarshals from both quoted strings and raw numbers.
