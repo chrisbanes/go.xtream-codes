@@ -29,3 +29,47 @@ func TestAuthenticationResponseFlexInts(t *testing.T) {
 		}
 	}
 }
+
+func TestStreamRatingRoundTrip(t *testing.T) {
+	tests := []struct {
+		name, in, value string
+		nilRating       bool
+	}{
+		{"number", `[{"stream_id":1,"rating":7.5}]`, "7.5", false},
+		{"integer", `[{"stream_id":1,"rating":8}]`, "8", false},
+		{"string", `[{"stream_id":1,"rating":"7.5"}]`, "7.5", false},
+		{"empty", `[{"stream_id":1,"rating":""}]`, "", false},
+		{"n/A", `[{"stream_id":1,"rating":"n/A"}]`, "n/A", false},
+		{"null", `[{"stream_id":1,"rating":null}]`, "", true},
+		{"absent", `[{"stream_id":1}]`, "", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var streams []Stream
+			if err := json.Unmarshal([]byte(tc.in), &streams); err != nil {
+				t.Fatalf("unmarshal: %v", err)
+			}
+			r := streams[0].Rating
+			if (r == nil) != tc.nilRating || (r != nil && r.Value != tc.value) {
+				t.Fatalf("Rating = %+v, want value %q (nil=%v)", r, tc.value, tc.nilRating)
+			}
+			if r == nil {
+				return // null and absent both re-marshal without the key, as before.
+			}
+			out, err := json.Marshal(r)
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			var want struct{ Rating json.RawMessage }
+			_ = json.Unmarshal([]byte(tc.in)[1:len(tc.in)-1], &want)
+			if string(out) != string(want.Rating) {
+				t.Errorf("marshal = %s, want %s", out, want.Rating)
+			}
+		})
+	}
+
+	var s Stream
+	if err := json.Unmarshal([]byte(`{"rating":true}`), &s); err == nil {
+		t.Error("rating true: want error")
+	}
+}
