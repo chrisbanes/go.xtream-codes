@@ -73,3 +73,54 @@ func TestStreamRatingRoundTrip(t *testing.T) {
 		t.Error("rating true: want error")
 	}
 }
+
+func TestFlexIntsTrimSpaces(t *testing.T) {
+	var s Stream
+	in := `{"stream_id":" 123 ","num":"7 ","category_id":" 4","tv_archive_duration":" 3 "}`
+	if err := json.Unmarshal([]byte(in), &s); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if s.ID != 123 || s.Number != 7 || *s.CategoryID != 4 || s.TVArchiveDuration.Value != 3 {
+		t.Fatalf("got id=%d num=%d category=%d archive=%d", s.ID, s.Number, *s.CategoryID, s.TVArchiveDuration.Value)
+	}
+	if out, _ := json.Marshal(s.TVArchiveDuration); string(out) != `"3"` {
+		t.Errorf("tv_archive_duration marshal = %s, want \"3\"", out)
+	}
+}
+
+func TestBase64ValueForms(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{`"TmV3cw=="`, "News"},     // padded standard
+		{`"TmV3cw"`, "News"},       // unpadded
+		{`"Pz8+Pw=="`, "??>?"},     // standard alphabet
+		{`"Pz8-Pw"`, "??>?"},       // URL-safe alphabet, unpadded
+		{`"TmV3cw==\r\n"`, "News"}, // padded, line break after padding
+		{`""`, ""},
+	}
+	for _, tc := range tests {
+		var e EPGInfo
+		if err := json.Unmarshal([]byte(`{"title":`+tc.in+`}`), &e); err != nil {
+			t.Fatalf("%s: unmarshal: %v", tc.in, err)
+		}
+		if string(e.Title) != tc.want {
+			t.Errorf("%s: Title = %q, want %q", tc.in, e.Title, tc.want)
+		}
+	}
+
+	var e EPGInfo
+	if err := json.Unmarshal([]byte(`{"title":null,"description":"TmV3cw"}`), &e); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	out, err := json.Marshal(e)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var back map[string]json.RawMessage
+	_ = json.Unmarshal(out, &back)
+	if string(back["title"]) != "null" || string(back["description"]) != `"TmV3cw=="` {
+		t.Errorf("marshal title=%s description=%s", back["title"], back["description"])
+	}
+	if err := json.Unmarshal([]byte(`{"title":"!!"}`), &e); err == nil {
+		t.Error("title \"!!\": want error")
+	}
+}
